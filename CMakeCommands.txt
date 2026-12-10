@@ -1,0 +1,2 @@
+cmake --preset debug && cmake --build build
+cmake --preset asan  && cmake --build build-asan
