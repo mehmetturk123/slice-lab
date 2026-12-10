@@ -1,6 +1,6 @@
 # Hypothesis
 1. It compiles. Gives you undefined behaviour. Every runs gives different sum.
-2. arr[5] holds garbage value, and it differs between runs because it is garbage value.
+2. Runs differ because the stack's starting address changes between runs, which changes the bytes thatsit past arr's end. GDB pinned that address (32767 twice) until I turned randomization off, thenthe sums varied again. 
 
 # Part A - Raw g++ - First Run
 1. g++ -g -O0 slice.cpp -o slice ---- 2026-12-10 Thu 05:59:59 PM
@@ -33,10 +33,38 @@ Breakpoint 1, summer (arr=0x7fffffffd4b0, count=5) at slice.cpp:12
 0x7fffffffd4b0: 1       2       3       4
 0x7fffffffd4c0: 5       32767
 
+Note: GDB turns address randomization off by default, that's why i get the same address/result twice.
+
 12. gdb ./slice with disable-randomization off ---- 2026-12-10 07:15:52 PM
 13. gdb report: ---- 2026-12-10 07:16:08 PM
 
- 
+**First run:**
+
+Breakpoint 1, summer (arr=0x7fffaec29e20, count=5) at slice.cpp:12
+12              int sum{};
+(gdb) bt
+#0  summer (arr=0x7fffaec29e20, count=5) at slice.cpp:12
+#1  0x000063ea034161f8 in main () at slice.cpp:7
+(gdb) x/6dw arr
+0x7fffaec29e20: 1       2       3       4
+0x7fffaec29e30: 5       32725
+(gdb) continue
+Continuing.
+Sum:32740 
+
+**Second run:**
+
+Breakpoint 1, summer (arr=0x7ffcbd16af20, count=5) at slice.cpp:12
+12              int sum{};
+(gdb) bt
+#0  summer (arr=0x7ffcbd16af20, count=5) at slice.cpp:12
+#1  0x00005bc2b2cd01f8 in main () at slice.cpp:7
+(gdb) x/6dw arr
+0x7ffcbd16af20: 1       2       3       4
+0x7ffcbd16af30: 5       32050
+(gdb) continue
+Continuing.
+Sum:32065
 
 ## ASan Report
 
@@ -109,3 +137,8 @@ a[4] | 48 to 51 | yes
 a[5] | 52 to 55 | **no**
 
 At the crash, i was 5 because the condition **i < 6** allows it, but the last valid index is 4.
+
+## GDB Report
+GDB changes the program's behavior: same source, same flags, different observations. Plain binary sum ~29.5k, GDB sum ~32k. This is a Heisenbug.
+
+slice.cpp:15 is the bad read — sum += arr[i] with i=5. slice.cpp:6 is where arr[5] was declared. Line 12 appears in the GDB trace only because break summer lands on the first executable statement (int sum{};); no memory violation happens there.
