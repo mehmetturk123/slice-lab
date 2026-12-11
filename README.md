@@ -10,8 +10,7 @@ This project examines an out-of-bounds read on a stack-allocated integer array (
 
 ### Initial Hypothesis
 1. **Compilation & UB:** The code compiles cleanly without errors, triggering undefined behavior at runtime and producing a different sum on every execution.
-2. **Role of ASLR:** Sums vary across runs because ASLR shifts the stack's starting address on each execution, altering the uninitialized/adjacent stack bytes sitting past the end of `arr`.
-3. **GDB Behavior:** GDB disables ASLR by default, pinning the stack address and producing identical out-of-bounds values (`32767` twice) until randomization is explicitly re-enabled.
+2. **GDB Behavior:** GDB disables ASLR by default, pinning the stack address and producing identical out-of-bounds values (`32767` twice) until randomization is explicitly re-enabled.
 
 ---
 
