@@ -1,3 +1,4 @@
 slice
+slice_loop
 slice_asan
 build*/
