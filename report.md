@@ -220,3 +220,115 @@ Shadow byte legend (one shadow byte represents 8 application bytes):
   Right alloca redzone:    cb
 ==884==ABORTING
 
+## ASan/LSan vs Valgrind Memcheck
+
+ASan (AddressSanitizer) catches out-of-bounds and use-after-free bugs directly, while LeakSanitizer (LSan) is what catches memory leaks. Valgrind runs your unmodified binary on a simulated CPU and checks every memory access.
+
+1. g++ -O1 -g -fsanitize=address,undefined slice.cpp -o slice_asan ---- 2026-12-19 11:46 pm
+2. ./slice_asan ---- 2026-12-19 11:49 pm
+
+## ASan/LSan report -- 2026-12-19 11:50 pm
+
+=================================================================
+==20004==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x70186d600034 at pc 0x610b89c0e3c8 bp 0x7ffdff313570 sp 0x7ffdff313560
+READ of size 4 at 0x70186d600034 thread T0
+    #0 0x610b89c0e3c7 in summer(int*, int) /home/yagy/Documents/projects-8month/slice-lab/slice.cpp:15
+    #1 0x610b89c0e559 in main /home/yagy/Documents/projects-8month/slice-lab/slice.cpp:7
+    #2 0x70186f62a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #3 0x70186f62a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #4 0x610b89c0e264 in _start (/home/yagy/Documents/projects-8month/slice-lab/slice_asan+0x2264) (BuildId: 2149c611290906209b7fa3bc802f90656661bf92)
+
+Address 0x70186d600034 is located in stack of thread T0 at offset 52 in frame
+    #0 0x610b89c0e40d in main /home/yagy/Documents/projects-8month/slice-lab/slice.cpp:5
+
+  This frame has 1 object(s):
+    [32, 52) 'arr' (line 6) <== Memory access at offset 52 overflows this variable
+HINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork
+      (longjmp and C++ exceptions *are* supported)
+SUMMARY: AddressSanitizer: stack-buffer-overflow /home/yagy/Documents/projects-8month/slice-lab/slice.cpp:15 in summer(int*, int)
+Shadow bytes around the buggy address:
+  0x70186d5ffd80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x70186d5ffe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x70186d5ffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x70186d5fff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x70186d5fff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x70186d600000: f1 f1 f1 f1 00 00[04]f3 f3 f3 f3 f3 00 00 00 00
+  0x70186d600080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x70186d600100: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x70186d600180: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x70186d600200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x70186d600280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==20004==ABORTING
+
+-----
+
+## Valgrind Memcheck on the un-sanitized slice binary
+
+1. g++ -O1 -g slice.cpp -o slice_plain ---- 2026-12-19 11:53 pm
+2. valgrind --leak-check=full --show-leak-kinds=all ./slice_plain
+
+## Valgrind report -- 2026-12-19 11:54 pm
+
+==21611== Memcheck, a memory error detector
+==21611== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==21611== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==21611== Command: ./slice_plain
+==21611== 
+==21611== Conditional jump or move depends on uninitialised value(s)
+==21611==    at 0x49B5A7D: std::ostreambuf_iterator<char, std::char_traits<char> > std::num_put<char, std::ostreambuf_iterator<char, std::char_traits<char> > >::_M_insert_int<long>(std::ostreambuf_iterator<char, std::char_traits<char> >, std::ios_base&, char, long) const (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x49C63C1: std::ostream& std::ostream::_M_insert<long>(long) (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x109231: main (slice.cpp:8)
+==21611== 
+==21611== Use of uninitialised value of size 8
+==21611==    at 0x49B595B: ??? (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x49B5AA7: std::ostreambuf_iterator<char, std::char_traits<char> > std::num_put<char, std::ostreambuf_iterator<char, std::char_traits<char> > >::_M_insert_int<long>(std::ostreambuf_iterator<char, std::char_traits<char> >, std::ios_base&, char, long) const (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x49C63C1: std::ostream& std::ostream::_M_insert<long>(long) (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x109231: main (slice.cpp:8)
+==21611== 
+==21611== Conditional jump or move depends on uninitialised value(s)
+==21611==    at 0x49B596D: ??? (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x49B5AA7: std::ostreambuf_iterator<char, std::char_traits<char> > std::num_put<char, std::ostreambuf_iterator<char, std::char_traits<char> > >::_M_insert_int<long>(std::ostreambuf_iterator<char, std::char_traits<char> >, std::ios_base&, char, long) const (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x49C63C1: std::ostream& std::ostream::_M_insert<long>(long) (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x109231: main (slice.cpp:8)
+==21611== 
+==21611== Conditional jump or move depends on uninitialised value(s)
+==21611==    at 0x49B5ADC: std::ostreambuf_iterator<char, std::char_traits<char> > std::num_put<char, std::ostreambuf_iterator<char, std::char_traits<char> > >::_M_insert_int<long>(std::ostreambuf_iterator<char, std::char_traits<char> >, std::ios_base&, char, long) const (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x49C63C1: std::ostream& std::ostream::_M_insert<long>(long) (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)
+==21611==    by 0x109231: main (slice.cpp:8)
+==21611== 
+Sum:15
+==21611== 
+==21611== HEAP SUMMARY:
+==21611==     in use at exit: 0 bytes in 0 blocks
+==21611==   total heap usage: 2 allocs, 2 frees, 74,752 bytes allocated
+==21611== 
+==21611== All heap blocks were freed -- no leaks are possible
+==21611== 
+==21611== Use --track-origins=yes to see where uninitialised values come from
+==21611== For lists of detected and suppressed errors, rerun with: -s
+==21611== ERROR SUMMARY: 6 errors from 4 contexts (suppressed: 0 from 0)
+
+-----
+
+## Commentary on ASan/LSan vs Valgring Memcheck
+Personally, I didn't like Valgrind because it doesn't clearly identify the type of error or explain where and how it occurred.
+
