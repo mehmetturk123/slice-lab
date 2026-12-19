@@ -11,6 +11,7 @@
 1. uname -r && cat /proc/sys/kernel/perf_event_paranoid && perf stat -e cycles,instructions ./slice_loop ---- 2026-12-19 09:06 pm
 
 ### What each command in that line does
+
 1. `uname -r`: prints the running kernel version, which matters when checking `perf` support and VM differences.
 2. `cat /proc/sys/kernel/perf_event_paranoid`: prints the kernel's permission level for `perf` events (higher values restrict access more strictly).
 3. `perf stat -e cycles,instructions ./slice_loop`: runs `./slice_loop`, asks the kernel to read two hardware counters (`cycles` and `instructions`), and prints totals at exit.
@@ -60,6 +61,7 @@ Duration [seconds]: 26.5797
 -----
 
 ### Test software fallback 
+
 3. sudo perf stat -e task-clock ./slice_loop ---- 2026-12-19 09:51 pm
 Report:
 
@@ -113,4 +115,30 @@ Report:
      0.00%  slice_loop  ld-linux-x86-64.so.2  [.] _dl_relocate_object
 
 -----
+
+## Counter Check on WSL2
+
+1. sudo perf stat -e cycles,instructions ./slice_loop ---- 2026-12-19 10:34:49 PM
+WARNING: perf not found for kernel 6.18.58.1-microsoft
+2. Resolve the problem. 
+System has linux tools. Symbolic link created.
+ls -la /usr/lib/linux-tools/ -> 6.8.0-155-generic
+sudo ln -s /usr/lib/linux-tools/6.8.0-155-generic/perf /usr/local/bin/perf
+3. sudo perf stat -e cycles,instructions ./slice_loop ---- 2026-12-19 11:00:35 PM
+Report:
+
+Checksum: 3
+Duration [seconds]: 31.9192
+
+ Performance counter stats for './slice_loop':
+
+      110391861060      cycles
+      148073157689      instructions                     #    1.34  insn per cycle
+
+      31.921231056 seconds time elapsed
+
+      34.696892000 seconds user
+       0.000000000 seconds sys
+
+----
 
