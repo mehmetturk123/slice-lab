@@ -1,4 +1,6 @@
 # Week 2 - Slice Loop Report
+All reported measurements were obtained on native Linux Mint, except for those explicitly marked as WSL.
+
 
 1. g++ -g -O0 slice_loop.cpp -o slice_loop ---- 2026-12-17 07:14:56 PM
 2. Checksum: 3 , Duration [seconds]: 44.9892 ---- 2026-12-17 07:29:51 PM
